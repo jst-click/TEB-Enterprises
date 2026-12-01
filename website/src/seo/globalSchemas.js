@@ -68,10 +68,10 @@ export function buildGlobalSchemas() {
     name: 'Teb Pest Control',
     aggregateRating: {
       '@type': 'AggregateRating',
-      ratingValue: 4.8,
+      ratingValue: 4.9,
       bestRating: 5.0,
       worstRating: 1.0,
-      reviewCount: 2749,
+      reviewCount: 36959,
     },
   }
 

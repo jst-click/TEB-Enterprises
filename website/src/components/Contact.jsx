@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getPublicSettings, submitContact } from '../api'
+import { apiPath, getPublicSettings, preloaded, submitContact } from '../api'
 import { AREAS, FAQS, PEST_OPTIONS, PROPERTY_TYPES, SITE } from '../data/content'
 import { useHomeSection } from '../context/HomeContent'
 import GmbLink, { GMB_URL } from './GmbLink'
@@ -121,9 +121,12 @@ export function Contact() {
     date: '',
     msg: '',
   })
-  const [channels, setChannels] = useState({
-    whatsapp_number: SITE.whatsapp,
-    contact_email: SITE.salesEmail,
+  const [channels, setChannels] = useState(() => {
+    const data = preloaded(apiPath.settings())
+    return {
+      whatsapp_number: data?.whatsapp_number || SITE.whatsapp,
+      contact_email: data?.contact_email || SITE.salesEmail,
+    }
   })
   const [sending, setSending] = useState(false)
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getPublicServices } from '../api'
+import { apiPath, getPublicServices, preloaded } from '../api'
 import { B2B_SERVICES, B2C_SERVICES, SERVICE_CARD_LINKS } from '../data/content'
 import { useHomeSection } from '../context/HomeContent'
 import Html from './Html'
@@ -68,8 +68,8 @@ function Card({ code, title, text, featured, to }) {
 
 export default function Services() {
   const [tab, setTab] = useState('b2c')
-  const [b2c, setB2c] = useState([])
-  const [b2b, setB2b] = useState([])
+  const [b2c, setB2c] = useState(() => preloaded(apiPath.services({ audience: 'b2c', grid: true })) || [])
+  const [b2b, setB2b] = useState(() => preloaded(apiPath.services({ audience: 'b2b', grid: true })) || [])
 
   useEffect(() => {
     Promise.all([

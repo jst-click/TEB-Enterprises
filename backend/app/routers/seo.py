@@ -12,14 +12,6 @@ router = APIRouter(tags=["seo"])
 
 SITE_URL = "https://tebpestcontrol.com"
 
-CATEGORY_PATHS = (
-    "/services?category=location",
-    "/services?category=pest",
-    "/services?category=residential",
-    "/services?category=commercial",
-    "/services?category=amc",
-)
-
 
 def _robots_body() -> str:
     return f"""User-agent: *
@@ -69,7 +61,6 @@ def _fallback_sitemap_xml() -> str:
     locs = [
         f"{SITE_URL}/",
         f"{SITE_URL}/services",
-        *[f"{SITE_URL}{p}" for p in CATEGORY_PATHS],
         f"{SITE_URL}/gallery",
         f"{SITE_URL}/blogs",
         f"{SITE_URL}/about-us",
@@ -136,8 +127,6 @@ def sitemap_xml(db: Session = Depends(get_db)):
 
         add(f"{SITE_URL}/", now, "1.0")
         add(f"{SITE_URL}/services", now, "0.9")
-        for path in CATEGORY_PATHS:
-            add(f"{SITE_URL}{path}", now, "0.85")
         add(f"{SITE_URL}/gallery", now, "0.7")
         add(f"{SITE_URL}/about-us", now, "0.7")
         add(f"{SITE_URL}/contact-us", now, "0.7")

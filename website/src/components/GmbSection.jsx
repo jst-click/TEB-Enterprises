@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getGmbProfile, mediaUrl } from '../api'
+import { apiPath, getGmbProfile, mediaUrl, preloaded } from '../api'
 import { useReveal } from '../hooks'
 import { GMB_URL } from './GmbLink'
 import { SITE } from '../data/content'
@@ -232,7 +232,7 @@ function ReviewsCarousel({ profile }) {
  */
 export default function GmbSection({ variant = 'home' }) {
   const isAbout = variant === 'about'
-  const [profile, setProfile] = useState(null)
+  const [profile, setProfile] = useState(() => preloaded(apiPath.gmbProfile(true)) || null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -294,6 +294,8 @@ export default function GmbSection({ variant = 'home' }) {
                 <img
                   className="gmb-office-img"
                   src={photoSrc}
+                  loading="lazy"
+                  decoding="async"
                   alt={`${profile.name} service technician`}
                 />
               </div>

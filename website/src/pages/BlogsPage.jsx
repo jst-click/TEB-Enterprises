@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { getPublicBlog, getPublicBlogCategories, getPublicBlogs, mediaUrl } from '../api'
+import {
+  apiPath,
+  getPublicBlog,
+  getPublicBlogCategories,
+  getPublicBlogs,
+  mediaUrl,
+  preloaded,
+} from '../api'
 import { useReveal } from '../hooks'
 import { BLOGS_META } from '../seo/blogsPageSeo'
 import JsonLd from '../seo/JsonLd'
@@ -85,16 +92,17 @@ function buildBlogSchemas(post) {
 }
 
 export function BlogsPage() {
-  const [items, setItems] = useState([])
-  const [categories, setCategories] = useState([])
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
   const [searchParams, setSearchParams] = useSearchParams()
   const category = searchParams.get('category') || 'all'
+  const initialPosts = preloaded(apiPath.blogs(category === 'all' ? undefined : category))
+  const [items, setItems] = useState(initialPosts || [])
+  const [categories, setCategories] = useState(() => preloaded(apiPath.blogCategories()) || [])
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(!initialPosts)
   useReveal()
 
   useEffect(() => {
-    setLoading(true)
+    if (!preloaded(apiPath.blogs(category === 'all' ? undefined : category))) setLoading(true)
     Promise.all([
       getPublicBlogs(category === 'all' ? undefined : category),
       getPublicBlogCategories(),
@@ -296,12 +304,13 @@ export function BlogsPage() {
 
 export function BlogDetailPage() {
   const { slug } = useParams()
-  const [post, setPost] = useState(null)
+  const [post, setPost] = useState(() => preloaded(apiPath.blog(slug)) || null)
   const [error, setError] = useState('')
   useReveal()
 
   useEffect(() => {
-    setPost(null)
+    // Keep a prerendered post on screen while it refreshes; clear only when the slug changes.
+    setPost((current) => (current?.slug === slug ? current : null))
     setError('')
     getPublicBlog(slug)
       .then(setPost)

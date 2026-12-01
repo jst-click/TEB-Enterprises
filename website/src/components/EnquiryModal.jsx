@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getPublicSettings, submitContact } from '../api'
+import { apiPath, getPublicSettings, preloaded, submitContact } from '../api'
 import { useEnquiry } from '../context/EnquiryContext'
 import { PEST_OPTIONS, PROPERTY_TYPES, SITE } from '../data/content'
 
@@ -22,9 +22,12 @@ export default function EnquiryModal() {
     date: '',
     msg: '',
   })
-  const [channels, setChannels] = useState({
-    whatsapp_number: SITE.whatsapp,
-    contact_email: SITE.salesEmail,
+  const [channels, setChannels] = useState(() => {
+    const data = preloaded(apiPath.settings())
+    return {
+      whatsapp_number: data?.whatsapp_number || SITE.whatsapp,
+      contact_email: data?.contact_email || SITE.salesEmail,
+    }
   })
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)

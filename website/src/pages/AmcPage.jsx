@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getPublicAmcPage, mediaUrl } from '../api'
+import { apiPath, getPublicAmcPage, mediaUrl, preloaded } from '../api'
 import Html from '../components/Html'
 import { useEnquiry } from '../context/EnquiryContext'
 import { AMC_TAGS, AMC_WHY, AREAS, PROCESS, SITE } from '../data/content'
@@ -94,8 +94,9 @@ function imgSrc(src) {
 
 export default function AmcPage() {
   const { openEnquiry } = useEnquiry()
-  const [sections, setSections] = useState({})
-  const [ready, setReady] = useState(false)
+  const initial = preloaded(apiPath.amcPage())
+  const [sections, setSections] = useState(initial?.sections || {})
+  const [ready, setReady] = useState(Boolean(initial))
   useReveal(ready)
 
   useEffect(() => {

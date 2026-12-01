@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { getPublicService, getPublicServices, mediaUrl } from '../api'
+import { apiPath, getPublicService, getPublicServices, mediaUrl, preloaded } from '../api'
 import { useEnquiry } from '../context/EnquiryContext'
 import { AREAS, PROCESS, SITE } from '../data/content'
 import { useReveal } from '../hooks'
@@ -53,13 +53,16 @@ const CATEGORY_LABELS = {
   package_b2b: 'Business scopes',
 }
 
-/** Per-category H1 + meta title for /services?category=… (client SEO docs). */
+/**
+ * Per-category H1 + meta title for /services?category=… (client SEO docs).
+ * Category views are noindexed and canonical to /services — only /services is indexed.
+ */
 const CATEGORY_PAGE_SEO = {
   all: {
-    h1: 'Pest control services in Bangalore',
-    title: 'Pest Control Services in Bangalore | TEB Pest Control',
+    h1: 'Explore Our Pest Control Treatments',
+    title: 'Explore Pest Control Treatments & Services | TEB',
     description:
-      'Inspection-based pest control in Bangalore for homes and businesses — cockroach, termite, bed bug, rodent, mosquito, ant control and more.',
+      "Explore TEB's cockroach, bed bug, rodent, termite and general pest control treatments. Find suitable residential and commercial pest management solutions.",
     path: '/services',
   },
   location: {
@@ -162,8 +165,9 @@ function serviceImage(s) {
 }
 
 export function ServicesIndexPage() {
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
+  const initialItems = preloaded(apiPath.services())
+  const [items, setItems] = useState(initialItems || [])
+  const [loading, setLoading] = useState(!initialItems)
   const [location, setLocation] = useState('all')
   const [searchParams, setSearchParams] = useSearchParams()
   const categoryParam = searchParams.get('category') || 'all'
@@ -214,6 +218,8 @@ export function ServicesIndexPage() {
         title={pageSeo.title}
         description={pageSeo.description}
         path={pageSeo.path}
+        canonical="https://tebpestcontrol.com/services"
+        robots={searchParams.has('category') ? 'noindex, follow' : undefined}
       />
       <section
         style={{
@@ -348,6 +354,8 @@ export function ServicesIndexPage() {
                   <img
                     src={serviceImage(s)}
                     alt={s.title || 'Pest control service in Bangalore'}
+                    loading="lazy"
+                    decoding="async"
                     style={{ width: '100%', aspectRatio: '16/10', objectFit: 'cover' }}
                   />
                   <div style={{ padding: 18, flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -493,8 +501,12 @@ export function ServicesIndexPage() {
 
 export function ServiceDetailPage() {
   const { slug } = useParams()
-  const [item, setItem] = useState(null)
-  const [related, setRelated] = useState([])
+  const [item, setItem] = useState(() => preloaded(apiPath.service(slug)) || null)
+  const [related, setRelated] = useState(() => {
+    const current = preloaded(apiPath.service(slug))
+    const list = current && preloaded(apiPath.services({ category: current.category }))
+    return list ? list.filter((s) => s.slug !== current.slug).slice(0, 4) : []
+  })
   const [error, setError] = useState('')
   const [faqOpen, setFaqOpen] = useState(0)
   const { openEnquiry } = useEnquiry()
@@ -502,7 +514,8 @@ export function ServiceDetailPage() {
 
   useEffect(() => {
     setError('')
-    setItem(null)
+    // Keep a prerendered service on screen while it refreshes; clear only when the slug changes.
+    setItem((current) => (current?.slug === slug ? current : null))
     setFaqOpen(0)
     getPublicService(slug)
       .then((data) => {
@@ -667,6 +680,8 @@ export function ServiceDetailPage() {
                 <img
                   src={aboutImg}
                   alt={item.title || 'Pest control service in Bangalore'}
+                  loading="lazy"
+                  decoding="async"
                   style={{ width: '100%', borderRadius: 14, aspectRatio: '4/3', objectFit: 'cover', boxShadow: 'var(--shadow)' }}
                 />
                 <div
@@ -775,6 +790,8 @@ export function ServiceDetailPage() {
                   <img
                     src={serviceImage(s)}
                     alt={s.title || 'Pest control service in Bangalore'}
+                    loading="lazy"
+                    decoding="async"
                     style={{ width: '100%', aspectRatio: '16/10', objectFit: 'cover' }}
                   />
                   <div style={{ padding: 18 }}>

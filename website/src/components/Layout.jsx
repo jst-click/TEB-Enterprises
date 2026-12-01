@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { getNavFlags } from '../api'
+import { apiPath, getNavFlags, preloaded } from '../api'
 import { EnquiryProvider, useEnquiry } from '../context/EnquiryContext'
 import { SITE } from '../data/content'
 import JsonLd from '../seo/JsonLd'
@@ -55,7 +55,9 @@ function LayoutInner({ children }) {
   const [open, setOpen] = useState(false)
   const [openDrop, setOpenDrop] = useState(null)
   const [mobileDrop, setMobileDrop] = useState(null)
-  const [navFlags, setNavFlags] = useState({ show_gallery: false, show_blogs: false })
+  const [navFlags, setNavFlags] = useState(
+    () => preloaded(apiPath.navFlags()) || { show_gallery: false, show_blogs: false },
+  )
   const location = useLocation()
   const { openEnquiry } = useEnquiry()
   const dropRefs = useRef({})
@@ -131,7 +133,7 @@ function LayoutInner({ children }) {
       <header className={`nav${stuck ? ' stuck' : ''}`} id="nav">
         <div className="wrap">
           <Link className="brand" to="/">
-            <img src="/logo.png" alt="TEB Enterprises pest control Bangalore logo" />
+            <img src="/logo.png" alt="TEB Enterprises pest control Bangalore logo" width={340} height={254} />
             <div>
               <b>{SITE.name}</b>
               <span>{SITE.tagline}</span>

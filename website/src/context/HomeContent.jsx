@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { getPublicHomepage } from '../api'
+import { apiPath, getPublicHomepage, preloaded } from '../api'
 
 const HomeContentContext = createContext({
   sections: {},
@@ -7,8 +7,9 @@ const HomeContentContext = createContext({
 })
 
 export function HomeContentProvider({ children }) {
-  const [sections, setSections] = useState({})
-  const [loading, setLoading] = useState(true)
+  const initial = preloaded(apiPath.homepage())
+  const [sections, setSections] = useState(initial?.sections || {})
+  const [loading, setLoading] = useState(!initial)
 
   useEffect(() => {
     getPublicHomepage()

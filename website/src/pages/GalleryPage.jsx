@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { getPublicGallery, mediaUrl } from '../api'
+import { apiPath, getPublicGallery, mediaUrl, preloaded } from '../api'
 import { useReveal } from '../hooks'
 
 export default function GalleryPage() {
-  const [items, setItems] = useState([])
+  const initial = preloaded(apiPath.gallery())
+  const [items, setItems] = useState(initial || [])
   const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!initial)
   useReveal()
 
   useEffect(() => {
@@ -36,6 +37,8 @@ export default function GalleryPage() {
               <img
                 src={mediaUrl(item.image_url)}
                 alt={item.title || 'TEB Enterprises pest control gallery image'}
+                loading="lazy"
+                decoding="async"
                 style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover' }}
               />
               <div style={{ padding: 22 }}>
