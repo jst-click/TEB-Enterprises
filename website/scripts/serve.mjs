@@ -2,11 +2,14 @@
 //   node scripts/serve.mjs [--port 3010] [--host 127.0.0.1]
 // Serves prerendered pages (dist/<route>/index.html) when they exist and falls back to the
 // SPA shell (dist/200.html, else dist/index.html) for every other route, e.g. new blog posts.
+// Text responses are Brotli/gzip-compressed (nginx does not compress proxied responses) and the
+// compressed bytes are cached per file until the file changes.
 import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import zlib from 'node:zlib'
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 
@@ -34,6 +37,33 @@ const TYPES = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.webmanifest': 'application/manifest+json',
+}
+
+const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.xml', '.txt', '.svg', '.webmanifest'])
+const compressed = new Map() // file -> { mtimeMs, br?, gzip? }
+
+async function compressedBody(file, encoding) {
+  const { mtimeMs } = await stat(file)
+  let entry = compressed.get(file)
+  if (!entry || entry.mtimeMs !== mtimeMs) {
+    entry = { mtimeMs }
+    compressed.set(file, entry)
+  }
+  if (!entry[encoding]) {
+    const raw = await readFile(file)
+    entry[encoding] =
+      encoding === 'br'
+        ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } })
+        : zlib.gzipSync(raw, { level: 9 })
+  }
+  return entry[encoding]
+}
+
+function pickEncoding(acceptEncoding = '') {
+  const accepted = acceptEncoding.split(',').map((part) => part.split(';')[0].trim().toLowerCase())
+  if (accepted.includes('br')) return 'br'
+  if (accepted.includes('gzip')) return 'gzip'
+  return null
 }
 
 async function isFile(file) {
@@ -83,9 +113,21 @@ const server = http.createServer(async (req, res) => {
   file ||= await fallbackShell()
   const ext = path.extname(file).toLowerCase()
   const headers = { 'Content-Type': TYPES[ext] || 'application/octet-stream' }
-  if (pathname.startsWith('/assets/')) headers['Cache-Control'] = 'public, max-age=31536000, immutable'
-  else if (ext === '.html') headers['Cache-Control'] = 'no-cache'
+  if (pathname.startsWith('/assets/') || pathname.startsWith('/fonts/')) {
+    headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+  } else if (ext === '.html') headers['Cache-Control'] = 'no-cache'
   else headers['Cache-Control'] = 'public, max-age=86400'
+
+  const encoding = COMPRESSIBLE.has(ext) ? pickEncoding(req.headers['accept-encoding']) : null
+  if (COMPRESSIBLE.has(ext)) headers.Vary = 'Accept-Encoding'
+  if (encoding) {
+    const body = await compressedBody(file, encoding)
+    headers['Content-Encoding'] = encoding
+    headers['Content-Length'] = body.length
+    res.writeHead(200, headers)
+    res.end(req.method === 'HEAD' ? undefined : body)
+    return
+  }
 
   res.writeHead(200, headers)
   if (req.method === 'HEAD') {
