@@ -39,18 +39,32 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 }
 
+// Filtered listings (/services?category=...) must be noindex in the raw HTML, not only after
+// JavaScript runs, so the robots meta is rewritten before the page is sent.
+const ROBOTS_META = /<meta name="robots" content="[^"]*"\s*\/?>/
+const NOINDEX_META = '<meta name="robots" content="noindex, follow">'
+function needsNoindex(pathname, searchParams) {
+  return pathname.replace(/\/+$/, '') === '/services' && searchParams.has('category')
+}
+
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.json', '.xml', '.txt', '.svg', '.webmanifest'])
 const compressed = new Map() // file -> { mtimeMs, br?, gzip? }
 
-async function compressedBody(file, encoding) {
+async function rawBody(file, noindex) {
+  const raw = await readFile(file)
+  return noindex ? Buffer.from(raw.toString('utf8').replace(ROBOTS_META, NOINDEX_META)) : raw
+}
+
+async function compressedBody(file, encoding, noindex = false) {
   const { mtimeMs } = await stat(file)
-  let entry = compressed.get(file)
+  const key = noindex ? `${file}|noindex` : file
+  let entry = compressed.get(key)
   if (!entry || entry.mtimeMs !== mtimeMs) {
     entry = { mtimeMs }
-    compressed.set(file, entry)
+    compressed.set(key, entry)
   }
   if (!entry[encoding]) {
-    const raw = await readFile(file)
+    const raw = await rawBody(file, noindex)
     entry[encoding] =
       encoding === 'br'
         ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } })
@@ -96,8 +110,11 @@ const server = http.createServer(async (req, res) => {
     return
   }
   let pathname
+  let searchParams
   try {
-    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
+    const url = new URL(req.url, 'http://localhost')
+    pathname = decodeURIComponent(url.pathname)
+    searchParams = url.searchParams
   } catch {
     res.writeHead(400).end()
     return
@@ -118,10 +135,11 @@ const server = http.createServer(async (req, res) => {
   } else if (ext === '.html') headers['Cache-Control'] = 'no-cache'
   else headers['Cache-Control'] = 'public, max-age=86400'
 
+  const noindex = ext === '.html' && needsNoindex(pathname, searchParams)
   const encoding = COMPRESSIBLE.has(ext) ? pickEncoding(req.headers['accept-encoding']) : null
   if (COMPRESSIBLE.has(ext)) headers.Vary = 'Accept-Encoding'
   if (encoding) {
-    const body = await compressedBody(file, encoding)
+    const body = await compressedBody(file, encoding, noindex)
     headers['Content-Encoding'] = encoding
     headers['Content-Length'] = body.length
     res.writeHead(200, headers)
@@ -129,6 +147,13 @@ const server = http.createServer(async (req, res) => {
     return
   }
 
+  if (noindex) {
+    const body = await rawBody(file, true)
+    headers['Content-Length'] = body.length
+    res.writeHead(200, headers)
+    res.end(req.method === 'HEAD' ? undefined : body)
+    return
+  }
   res.writeHead(200, headers)
   if (req.method === 'HEAD') {
     res.end()
